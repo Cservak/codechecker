@@ -306,10 +306,10 @@ export default {
   async mounted() {
     await this.fetchRuns();
     await this.initExpandedItems();
-
+    
     this.initialized = true;
   },
-
+  
   methods: {
     onRunFilterChanged() {
       if (this.pagination.page !== 1) {

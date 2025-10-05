@@ -404,6 +404,18 @@ struct ReportFilter {
   23: optional list<ReportStatus>  reportStatus, // Specifying the status of the filtered reports.
 }
 
+struct Metric {
+    1: string metricPath,
+    2: i64 metricValue
+}
+typedef list<Metric> MetricList
+  
+struct MetricData {
+    1: i64 runHistoryId,
+    2: i64 metricTypeId,
+    3: MetricList metrics
+}
+
 struct RunReportCount {
   1: i64            runId,        // Unique ID of the run.
   2: string         name,         // Human readable name of the run.
@@ -580,6 +592,11 @@ service codeCheckerDBAccess {
                          3: optional i64 offset,
                          4: optional RunSortMode sortMode)
                          throws (1: codechecker_api_shared.RequestFailed requestError),
+  
+  MetricData getMetricResult(1: i64 runHistoryId,
+                             2: i64 metricTypeId,
+                             3: optional string path)
+                             throws (1: codechecker_api_shared.RequestFailed requestError),
 
   // Returns the number of available runs based on the run filter parameter.
   // PERMISSION: PRODUCT_VIEW

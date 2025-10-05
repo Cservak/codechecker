@@ -61,6 +61,12 @@ export default new Router({
           component: () => import("@/views/RunList")
         },
         {
+          path: "metrics",
+          name: "metrics",
+          component: () => import("@/views/Metrics.vue"),
+          meta: { requiresAuth: true }   
+        },
+        {
           path: "statistics",
           component: () => import("@/views/Statistics"),
           children: [

@@ -26,7 +26,8 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 import sqlalchemy
 from sqlalchemy.sql.expression import or_, and_, not_, func, \
-    asc, desc, union_all, select, bindparam, literal_column, case, cast
+    asc, desc, union_all, select, bindparam, literal_column, literal, case, \
+    cast
 from sqlalchemy.orm import contains_eager
 from sqlalchemy.types import ARRAY, String
 
@@ -46,7 +47,7 @@ from codechecker_api.codeCheckerDBAccess_v6.ttypes import \
     RunReportCount, RunSortType, RunTagCount, \
     ReviewStatus as API_ReviewStatus, \
     SourceComponentData, SourceFileData, SortMode, SortType, \
-    SubmittedRunOptions
+    SubmittedRunOptions, MetricData, Metric as API_Metric
 
 from codechecker_common import util
 from codechecker_common.logger import get_logger
@@ -69,7 +70,7 @@ from ..database.run_db_model import \
     File, FileContent, \
     Report, ReportAnnotations, ReportAnalysisInfo, ReviewStatus, \
     Run, RunHistory, RunHistoryAnalysisInfo, RunLock, \
-    SourceComponent
+    SourceComponent, Metric
 
 from .common import exc_to_thrift_reqfail
 from .thrift_enum_helper import detection_status_enum, \
@@ -3437,6 +3438,90 @@ class ThriftRequestHandler:
             for fp, count in stmt:
                 results[fp] = count
         return results
+    
+    @exc_to_thrift_reqfail
+    @timeit
+    def getMetricResult(self, run_history_id, metric_type_id, metric_path):
+        self.__require_view()
+        with DBSession(self._Session) as session:
+            base_q = session.query(Metric.file_path.label("path"),
+                                   Metric.metric_value
+                                   .label("metric_value")) \
+            .filter(Metric.run_history_id == run_history_id,
+                    Metric.metric_type_id == metric_type_id)
+          
+            if metric_path:
+                if session.bind.dialect.name == "postgresql":
+                    base_q = base_q.filter(
+                        Metric.file_path.like(f"{metric_path}%"))
+                    
+                    sub_q = base_q.subquery()
+
+                    relative_path = func.substring(sub_q.c.path,
+                                                len(metric_path) + 2)
+                    child = case(
+                        [(func.position(relative_path, "/") > 0, 
+                        func.substring(relative_path, 1, func.position(
+                            relative_path, "/") - 1))],
+                        else_= relative_path
+                    )
+                else:
+                    base_q = base_q.filter(
+                        Metric.file_path.op("GLOB")(f"{metric_path}*"))
+                    
+                    sub_q = base_q.subquery()
+                    
+                    relative_path = func.substr(sub_q.c.path,
+                                                len(metric_path) + 2)
+
+                    child = case(
+                        [(func.instr(relative_path, "/") > 0, 
+                        func.substr(relative_path, 1, func.instr(
+                            relative_path, "/") - 1))],
+                        else_= relative_path
+                    )
+
+                result_path = func.concat(metric_path, '/', child)
+
+            else:
+                sub_q = base_q.subquery()
+
+                if session.bind.dialect.name == "postgresql":
+                    relative_path = func.substring(sub_q.c.path, 2)
+                    root = case(
+                        [(func.position(relative_path, "/") > 0,
+                        func.substring(relative_path, 1, func.position(
+                            relative_path, "/") - 1))],
+                        else_=relative_path
+                    )
+                    
+                else:
+                    relative_path = func.substr(sub_q.c.path, 2)
+                    root = case(
+                        [(func.instr(relative_path, "/") > 0,
+                        func.substr(relative_path, 1, func.instr(
+                            relative_path, "/") - 1))],
+                        else_=relative_path
+                    )
+
+                result_path = func.concat('/' + root)
+
+        result = session.query(result_path.label("result_path"),
+                               func.sum(sub_q.c.metric_value)
+                               .label("total_value")
+        ).group_by(result_path)
+
+        metric_list = []
+        for m in result.all():
+            metric_list.append(API_Metric(
+                metricPath=m.result_path,
+                metricValue=m.total_value
+            ))
+        return MetricData(
+            runHistoryId=run_history_id,
+            metricTypeId=metric_type_id,
+            metrics=metric_list
+        )
 
     @exc_to_thrift_reqfail
     @timeit
