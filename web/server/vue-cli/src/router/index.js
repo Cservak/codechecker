@@ -63,8 +63,7 @@ export default new Router({
         {
           path: "metrics",
           name: "metrics",
-          component: () => import("@/views/Metrics.vue"),
-          meta: { requiresAuth: true }   
+          component: () => import("@/views/Metrics.vue"),  
         },
         {
           path: "statistics",

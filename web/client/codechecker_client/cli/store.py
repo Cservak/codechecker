@@ -465,13 +465,11 @@ def assemble_zip(inputs,
             
         report_datas_dir = os.path.dirname(os.path.dirname(dir_path))
         metrics_path = os.path.join(report_datas_dir, "metrics")
-
-        if os.path.isdir(metrics_path):
-            for file_name in os.listdir(metrics_path):
-                if file_name.startswith('metric') and \
-                    file_name.endswith('.yaml'):
-                    yaml_file_path = os.path.join(metrics_path, file_name)
-                    files_to_compress[metrics_path].add(yaml_file_path)
+        for file_name in os.listdir(metrics_path):
+            if file_name.startswith('metric') and \
+                file_name.endswith('.yaml'):
+                yaml_file_path = os.path.join(metrics_path, file_name)
+                files_to_compress[metrics_path].add(yaml_file_path)
 
     LOG.debug(f"Processing {len(analyzer_result_file_paths)} report files ...")
 

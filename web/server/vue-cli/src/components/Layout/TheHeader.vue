@@ -200,7 +200,16 @@ export default {
           exact: false,
           query: defaultStatisticsFilterValues,
           hide: [ "products", "login", "404" ]
-        }
+        },
+        {
+          name: "Metrics",
+          query_namespace: "metrics",
+          icon: "mdi-chart-bar",
+          route: "metrics",
+          active: [ "metrics" ],
+          exact: true,
+          hide: [ "products", "login", "404" ]
+        },
       ],
       configureMenuItems: [
         {
